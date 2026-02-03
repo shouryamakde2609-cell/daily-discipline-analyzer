@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Discipline Analyzer</title>
+  <style>
+    :root {
+      --bg: #050807;
+      --card: #0c1511;
+      --green: #00ff88;
+      --soft: #1aff9c33;
+      --text: #eafff6;
+      --muted: #8fb3a3;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top, #0b120e, #030504);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: 95%;
+      max-width: 1000px;
+      background: var(--card);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 0 60px #00ff8840;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--green);
+      margin-bottom: 4px;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .top {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .box {
+      background: #050807;
+      border: 1px solid var(--soft);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .add-task {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--soft);
+      background: #020403;
+      color: var(--text);
+      outline: none;
+    }
+
+    button {
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: none;
+      background: var(--green);
+      color: #002014;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .task {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-radius: 12px;
+      background: #030504;
+      border: 1px solid var(--soft);
+      margin-bottom: 8px;
+    }
+
+    .task.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .task input { accent-color: var(--green); }
+
+    .delete { background:none; border:none; color:#ff6b6b; font-size:18px; cursor:pointer; }
+
+    .progress-bar {
+      height: 14px;
+      background: #020403;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--soft);
+    }
+
+    .progress { height:100%; width:0%; background:linear-gradient(90deg,#00ff88,#00cc6a); transition:.4s; }
+
+    .stats { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-top:6px; }
+
+    .feedback { margin-top:10px; color:var(--green); font-weight:600; }
+
+    .history {
+      margin-top: 20px;
+    }
+
+    .day {
+      display:flex;
+      justify-content:space-between;
+      padding:8px 10px;
+      border-bottom:1px dashed var(--soft);
+      font-size:14px;
+    }
+
+    @media(max-width:700px){ .top{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h1>Daily Discipline Analyzer</h1>
+  <div class="subtitle">Track • Analyze • Improve every single day</div>
+
+  <div class="top">
+    <div class="box">
+      <h3>Today's Tasks</h3>
+      <div class="add-task">
+        <input id="taskInput" placeholder="Write your task..." />
+        <button onclick="addTask()">Add</button>
+      </div>
+      <div id="taskList"></div>
+    </div>
+
+    <div class="box">
+      <h3>Today's Analysis</h3>
+      <div class="progress-bar"><div id="progress" class="progress"></div></div>
+      <div class="stats"><span id="done">0 Done</span><span id="total">0 Total</span></div>
+      <div id="feedback" class="feedback"></div>
+      <div style="margin-top:10px;font-size:14px;color:var(--muted)">Discipline Score: <b id="score">0</b></div>
+    </div>
+  </div>
+
+  <div class="box history">
+    <h3>Last 7 Days History</h3>
+    <div id="history"></div>
+  </div>
+</div>
+
+<script>
+  const taskInput = document.getElementById('taskInput');
+  const taskList = document.getElementById('taskList');
+  const progress = document.getElementById('progress');
+  const doneEl = document.getElementById('done');
+  const totalEl = document.getElementById('total');
+  const feedbackEl = document.getElementById('feedback');
+  const scoreEl = document.getElementById('score');
+  const historyEl = document.getElementById('history');
+
+  const today = new Date().toDateString();
+  let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+  let history = JSON.parse(localStorage.getItem('history')) || [];
+
+  function save(){ localStorage.setItem('tasks',JSON.stringify(tasks)); }
+
+  function addTask(){
+    const t = taskInput.value.trim();
+    if(!t) return;
+    tasks.push({text:t,done:false});
+    taskInput.value=''; save(); render();
+  }
+
+  function toggle(i){ tasks[i].done=!tasks[i].done; save(); render(); }
+  function del(i){ tasks.splice(i,1); save(); render(); }
+
+  function feedback(p){
+    if(p===100) return '🔥 Perfect day. Elite discipline.';
+    if(p>=70) return '💪 Strong day. Almost there.';
+    if(p>=40) return '⚠️ Average. Push harder.';
+    if(p>0) return '⏳ Weak start. Wake up.';
+    return '❌ No execution today.';
+  }
+
+  function render(){
+    taskList.innerHTML='';
+    tasks.forEach((t,i)=>{
+      const d=document.createElement('div');
+      d.className='task'+(t.done?' done':'');
+      d.innerHTML=`<label><input type=checkbox ${t.done?'checked':''} onchange=toggle(${i})> <span>${t.text}</span></label><button class=delete onclick=del(${i})>×</button>`;
+      taskList.appendChild(d);
+    });
+
+    const done=tasks.filter(t=>t.done).length;
+    const total=tasks.length;
+    const p=total?Math.round(done/total*100):0;
+
+    progress.style.width=p+'%';
+    doneEl.textContent=done+' Done';
+    totalEl.textContent=total+' Total';
+    feedbackEl.textContent=feedback(p);
+    scoreEl.textContent=p;
+
+    localStorage.setItem('todayScore',p);
+  }
+
+  function dayReset(){
+    const savedDay=localStorage.getItem('day');
+    if(savedDay!==today){
+      const prevScore=localStorage.getItem('todayScore')||0;
+      if(savedDay){ history.unshift({day:savedDay,score:prevScore}); }
+      history=history.slice(0,7);
+      localStorage.setItem('history',JSON.stringify(history));
+      localStorage.setItem('day',today);
+      tasks=[]; save();
+    }
+  }
+
+  function renderHistory(){
+    historyEl.innerHTML='';
+    history.forEach(h=>{
+      const d=document.createElement('div');
+      d.className='day';
+      d.innerHTML=`<span>${h.day}</span><span>${h.score}%</span>`;
+      historyEl.appendChild(d);
+    });
+  }
+
+  dayReset();
+  render();
+  renderHistory();
+</script>
+</body>
+</html>
